@@ -1,0 +1,45 @@
+{
+  "common": {
+    "portal_fields": {
+      "scan_path": {
+        "default": "fake/tests"
+      }
+    },
+    "stand_params": {
+      "env": {
+        "default": "fakedev"
+      }
+    }
+  },
+  "portals": [
+    {
+      "name": "fake",
+      "fields": {
+        "scan_path": {
+          "value": "fake/tests",
+          "immutable": true
+        }
+      },
+      "stands": [
+        {
+          "name": "dev",
+          "params": {
+            "env": {
+              "value": "fakedev",
+              "immutable": true
+            }
+          }
+        },
+        {
+          "name": "preprod",
+          "params": {
+            "env": {
+              "value": "fakepreprod",
+              "immutable": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
