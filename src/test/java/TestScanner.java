@@ -33,6 +33,7 @@ public class TestScanner {
     private static final String DEFAULT_STORY = "No story";
     private static final Path TEST_CLASSES = Paths.get(
             "target/test-classes").toAbsolutePath().normalize();
+    private static final Path SOURCE_ROOT = resolveSourceRoot(TEST_CLASSES);
 
     @Test
     public void parseTests() {
@@ -78,6 +79,17 @@ public class TestScanner {
         return normalized;
     }
 
+    private static Path resolveSourceRoot(Path testClasses) {
+        Path projectRoot = testClasses.getParent();
+        if (projectRoot != null) {
+            projectRoot = projectRoot.getParent();
+        }
+        Path sourceRoot = projectRoot == null
+                ? Paths.get("src/test/java")
+                : projectRoot.resolve("src/test/java");
+        return sourceRoot.toAbsolutePath().normalize();
+    }
+
     private static Map<String, Object> scanPackage(String targetPackage) {
         Map<String, Object> tree = new LinkedHashMap<>();
         List<String> epics = new ArrayList<>();
@@ -91,7 +103,8 @@ public class TestScanner {
             walk.filter(Files::isRegularFile)
                     .filter(path -> path.toString().endsWith(".class"))
                     .sorted()
-                    .forEach(path -> processClassFile(path, tree, epics));
+                    .forEach(path -> processClassFile(
+                            path, packageRoot, tree, epics));
         } catch (IOException error) {
             System.err.println(
                     "Failed to scan package " + targetPackage + ": " + error);
@@ -101,6 +114,7 @@ public class TestScanner {
 
     private static void processClassFile(
             Path classPath,
+            Path packageRoot,
             Map<String, Object> tree,
             List<String> epics) {
         String className = TEST_CLASSES.relativize(classPath)
@@ -112,11 +126,30 @@ public class TestScanner {
                     className,
                     false,
                     Thread.currentThread().getContextClassLoader());
+            TestMethodLocator.ClassSourceInfo sourceInfo =
+                    TestMethodLocator.read(classPath);
+            String sourceFile = sourceInfo.sourceFile().isBlank()
+                    ? fallbackSourceFileName(clazz)
+                    : sourceInfo.sourceFile();
+            String file = relativeSourceFile(
+                    packageRoot, classPath, sourceFile);
+            Path sourcePath = SOURCE_ROOT.resolve(
+                    clazz.getPackageName().replace('.', '/'))
+                    .resolve(sourceFile);
             for (Method method : clazz.getDeclaredMethods()) {
                 if (!AnnotationSupport.findAnnotation(method, Testable.class)
                         .isPresent()) {
                     continue;
                 }
+                Integer bodyLine = sourceInfo.bodyLine(
+                        method.getName(),
+                        TestMethodLocator.descriptor(method));
+                Integer line = bodyLine == null
+                        ? null
+                        : TestMethodLocator.declarationLine(
+                                sourcePath,
+                                method.getName(),
+                                bodyLine);
                 addTest(
                         tree,
                         epics,
@@ -137,11 +170,39 @@ public class TestScanner {
                                 DEFAULT_STORY),
                         displayName(method),
                         className + "#" + method.getName(),
-                        tags(method, clazz));
+                        tags(method, clazz),
+                        file,
+                        line);
             }
         } catch (ClassNotFoundException | NoClassDefFoundError ignored) {
             System.err.println("Failed to load test class " + className);
         }
+    }
+
+    private static String fallbackSourceFileName(Class<?> clazz) {
+        Class<?> topLevel = clazz;
+        while (topLevel.getEnclosingClass() != null) {
+            topLevel = topLevel.getEnclosingClass();
+        }
+        String simpleName = topLevel.getSimpleName();
+        if (simpleName.isEmpty()) {
+            String name = topLevel.getName();
+            simpleName = name.substring(name.lastIndexOf('.') + 1);
+        }
+        return simpleName + ".java";
+    }
+
+    private static String relativeSourceFile(
+            Path packageRoot,
+            Path classPath,
+            String sourceFile) {
+        String relativeClass = packageRoot.relativize(classPath)
+                .toString()
+                .replace(File.separatorChar, '/');
+        int slash = relativeClass.lastIndexOf('/');
+        return slash < 0
+                ? sourceFile
+                : relativeClass.substring(0, slash + 1) + sourceFile;
     }
 
     @SuppressWarnings("unchecked")
@@ -153,7 +214,9 @@ public class TestScanner {
             String story,
             String name,
             String path,
-            List<String> testTags) {
+            List<String> testTags,
+            String file,
+            Integer line) {
         if (!epics.contains(epic)) {
             epics.add(epic);
         }
@@ -186,6 +249,12 @@ public class TestScanner {
         testInfo.put("name", name);
         testInfo.put("path", path);
         testInfo.put("tags", testTags);
+        if (file != null && !file.isBlank()) {
+            testInfo.put("file", file);
+        }
+        if (line != null) {
+            testInfo.put("line", line);
+        }
         tests.add(testInfo);
     }
 
