@@ -1,13 +1,35 @@
 {
+  "code_base": "https://github.com/lokky163/JavaAutotestsExample",
+  "code_provider": "github",
   "common": {
     "portal_fields": {
       "scan_path": {
         "default": "fake/tests"
       }
     },
+    "portal_params": {
+      "base.url": {
+        "default": "http://localhost"
+      },
+      "secret": {
+        "default": "fake-secret"
+      },
+      "webdriver.is.remote": {
+        "default": "true"
+      },
+      "webdriver.maximized": {
+        "default": "true"
+      }
+    },
     "stand_params": {
       "env": {
         "default": "fakedev"
+      },
+      "fake.step.delay.ms": {
+        "default": "1500"
+      },
+      "fake.step.failure.probability": {
+        "default": "0.1"
       }
     }
   },
@@ -20,12 +42,33 @@
           "immutable": true
         }
       },
+      "params": {
+        "base.url": {
+          "value": "http://localhost",
+          "immutable": true
+        },
+        "webdriver.remote.url": {
+          "value": "http://selenium:4444",
+          "immutable": false
+        },
+        "webdriver.path": {
+          "value": "/usr/bin/chromedriver"
+        }
+      },
       "stands": [
         {
           "name": "dev",
           "params": {
             "env": {
               "value": "fakedev",
+              "immutable": true
+            },
+            "webdriver.remote.url": {
+              "value": "http://dev-selenium:4444",
+              "immutable": false
+            },
+            "fake.step.delay.ms": {
+              "value": "100",
               "immutable": true
             }
           }
@@ -36,6 +79,9 @@
             "env": {
               "value": "fakepreprod",
               "immutable": true
+            },
+            "fake.step.failure.probability": {
+              "value": "0"
             }
           }
         }
